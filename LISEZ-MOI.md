@@ -33,7 +33,7 @@ Réglages → **Exporter la sauvegarde (.json)** (enregistrer dans Fichiers). **
 Un export `.csv` est aussi disponible pour Excel. Pense à sauvegarder régulièrement : si l'app est supprimée de l'iPhone, les données le sont aussi.
 
 ## 5. Mettre à jour l'application
-Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v10` en `v11` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
+Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v11` en `v12` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
 Les données déjà saisies (anciennes recharges maison / extérieur / pleins) sont converties automatiquement au nouveau format.
 
 ## Import de relevés (PDF ou CSV)
@@ -95,7 +95,7 @@ Non repris : la cellule B6 (8,4), utilisée par aucune formule.
 - Un PDF d'un autre format est refusé avec une explication au lieu de créer des champs au hasard.
 
 ## Lecture de documents par IA — Gemini (V9)
-- **Quand** : seulement pour un PDF dont le format n'est pas reconnu (les formats Ze-Watt, Wallbox, Electroverse restent lus sur l'iPhone, sans rien envoyer). Un bouton « Lire avec l'IA (Gemini) » apparaît.
+- **Quand** (V10) : **tous** les PDF passent par l'IA. La lecture « maison » des formats Ze-Watt, Wallbox et Electroverse a été retirée. Sur l'iPhone, l'app ne fait plus qu'extraire le texte du PDF ; un bouton « Lire avec l'IA (Gemini) » apparaît ensuite. Les CSV restent lus localement.
 - **Ce qui part** : uniquement le **texte** du PDF (extrait sur l'iPhone), jamais le fichier. Avant l'envoi, l'app masque tes « mots à masquer » (Réglages : nom, rue, code postal, n° de badge…) ainsi que les e-mails, téléphones, IBAN et numéros de carte, puis te montre le texte exact qui sera envoyé. Rien ne part sans ton « Envoyer ».
 - **Où** : directement de l'iPhone vers `generativelanguage.googleapis.com` (API Gemini de Google). Aucun autre serveur, aucun Google Drive.
 - **Clé** : à créer dans Google AI Studio, collée dans Réglages. Elle reste dans le stockage local de l'iPhone (clé `conso-gte:ai`), n'est jamais exportée dans la sauvegarde. Quiconque aurait accès à ton iPhone déverrouillé et à Safari pourrait la lire : utilise une clé dédiée à cette app, que tu peux supprimer dans AI Studio.

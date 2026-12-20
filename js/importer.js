@@ -1,6 +1,5 @@
-/* Lecture de relevés (PDF déjà converti en texte, ou CSV) → lignes de recharge.
-   Fonctions pures : aucune donnée n'est envoyée nulle part.
-   Formats reconnus : facture Ze-Watt, rapport de sessions Wallbox, reçu Electroverse, CSV générique. */
+/* Lecture de relevés → lignes de recharge. Fonctions pures : rien n'est envoyé d'ici.
+   CSV : lu localement. PDF : texte masqué (redact) puis réponse de l'IA contrôlée (aiRows). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Importer = factory();
@@ -67,73 +66,6 @@
       check = { claimed: claimed, found: found, ok: ok };
     }
     return { kind: kind, label: label, rows: rows, check: check, warnings: [] };
-  }
-
-  /* ---------- Facture Ze-Watt ---------- */
-  function parseZeWatt(text) {
-    var t = text.replace(/\s+/g, ' '), rows = [], m;
-    var re = /Recharge du (\d{2})\/(\d{2})\/(\d{4}) \(durée ([^)]*)\) (.*?) ([\d.,]+) kWh ([\d.,]+) € ([\d.,]+) € ([\d.,]+) €/g;
-    while ((m = re.exec(t))) {
-      var date = iso(m[3], m[2], m[1]), kwh = toNum(m[6]), ttc = toNum(m[9]);
-      if (!date || !(kwh > 0) || ttc == null) continue;
-      var d = /(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?\s*(?:(\d+)\s*s)?/.exec(m[4]) || [];
-      var min = (+d[1] || 0) * 60 + (+d[2] || 0) + (+d[3] || 0) / 60;
-      var parts = m[5].split(' - '), code = parts[0] || '', name = parts.length > 1 ? parts[1] : m[5];
-      rows.push({ type: 'elec', date: date, time: null, qtyUnit: 'kwh', qty: kwh, cost: ttc, minutes: min,
-        note: ('Ze-Watt · ' + name + (code ? ' (' + code + ')' : '') + (min ? ' · ' + fmtDur(min) : '')).slice(0, 190),
-        ik: 'zewatt:' + date + ':' + code + ':' + kwh.toFixed(3) + ':' + ttc.toFixed(2) });
-    }
-    var tot = /Total Client\s*:\s*([\d.,]+)\s*€/.exec(t);
-    return finish('zewatt', 'Facture Ze-Watt', rows, tot ? { cost: toNum(tot[1]) } : null);
-  }
-
-  /* ---------- Rapport de sessions Wallbox ---------- */
-  function parseWallbox(text) {
-    var t = text.replace(/\s+/g, ' '), rows = [], m;
-    var re = /(\d{2})\.(\d{2})\.(\d{4}) (\d{1,2}):(\d{2}) ([\d.,]+) kWh (\d+)\s*h\s*(\d+)\s*min ([\d.,]+) EUR/g;
-    while ((m = re.exec(t))) {
-      var date = iso(m[3], m[2], m[1]), kwh = toNum(m[6]), cost = toNum(m[9]);
-      if (!date || !(kwh > 0) || cost == null) continue;
-      var min = +m[7] * 60 + +m[8], time = pad2(m[4]) + ':' + m[5];
-      rows.push({ type: 'elec', date: date, time: time, qtyUnit: 'kwh', qty: kwh, cost: cost, minutes: min,
-        note: 'Wallbox · ' + fmtDur(min),
-        ik: 'wallbox:' + date + 'T' + time + ':' + kwh.toFixed(2) });
-    }
-    var s = /(\d{2}\.\d{2}\.\d{4}) - (\d{2}\.\d{2}\.\d{4}) (\d+) ([\d.,]+) kWh \d+\s*h\s*\d+\s*min ([\d.,]+) EUR/.exec(t);
-    return finish('wallbox', 'Rapport Wallbox', rows, s ? { count: +s[3], kwh: toNum(s[4]), cost: toNum(s[5]) } : null);
-  }
-
-  /* ---------- Reçu Electroverse ---------- */
-  function parseElectroverse(text) {
-    var t = text.replace(/\s+/g, ' '), i = t.indexOf('Début de session');
-    var dm = i > -1 && /(\d{1,2})(?:st|nd|rd|th|er)?\s+([A-Za-zÀ-ÿ.]+)\s+(\d{4})\s+(\d{1,2}):(\d{2})/.exec(t.slice(i));
-    var date = dm ? iso(dm[3], monthNum(dm[2]) || 0, dm[1]) : null;
-    var kw = /Consommation \[kWh\] ([\d.,]+) € ([\d.,]+)/.exec(t);
-    var pay = /Montant à payer ([\d.,]+) €/.exec(t);
-    var kwh = kw ? toNum(kw[2]) : null, cost = pay ? toNum(pay[1]) : null;
-    if (!date && !(kwh > 0) && cost == null) throw new Error('Ce reçu ne contient ni date, ni énergie, ni montant lisibles.');
-    if (!(kwh > 0)) kwh = null;   // jamais inventé : la ligne sera signalée « à compléter »
-    var tm = /Temps de recharge \[min\] [\d.,]+ € ([\d.,]+)/.exec(t), min = tm ? toNum(tm[1]) : null;
-    var prov = /\b(BELIB)\b/i.exec(t);
-    var adr = /(\d{1,4}\s+(?:Rue|Avenue|Av\.|Boulevard|Bd|Place|Quai|Chemin|Route|Allée|Impasse)\s+[A-Za-zÀ-ÿ' \-]+?)(?=\s+(?:Paris|\d{5}|CO2|\d+[,.]\d+\s*kg))/.exec(t);
-    var id = /Identifiant du reçu\s*:?\s*(\d+)/.exec(t);
-    var time = dm ? pad2(dm[4]) + ':' + dm[5] : null;
-    var row = { type: 'elec', date: date, time: time, qtyUnit: 'kwh', qty: kwh, cost: cost, minutes: min,
-      note: ('Electroverse' + (prov ? ' · ' + prov[1].toUpperCase() : '') + (adr ? ' · ' + adr[1].trim() : '') + (min ? ' · ' + fmtDur(min) : '')).slice(0, 190),
-      ik: id ? 'electroverse:' + id[1] : (date && kwh ? 'electroverse:' + date + 'T' + time + ':' + kwh.toFixed(2) : null) };
-    return finish('electroverse', 'Reçu Electroverse' + (prov ? ' (' + prov[1].toUpperCase() + ')' : ''), [row], cost != null ? { cost: cost } : null);
-  }
-
-  function parseDocument(text) {
-    if (/Charging Session Report/i.test(text)) return nonEmpty(parseWallbox(text));
-    if (/Recharge du \d{2}\/\d{2}\/\d{4} \(durée/.test(text.replace(/\s+/g, ' '))) return nonEmpty(parseZeWatt(text));
-    if (/Reçu de session de recharge|Electroverse/i.test(text) && /Montant à payer/i.test(text)) return parseElectroverse(text);
-    var ue = new Error('Format de document inconnu (les formats Ze-Watt, Wallbox et Electroverse sont lus sur l’iPhone, sans envoi). Aucun champ n’est inventé.');
-    ue.unknown = true; throw ue;
-  }
-  function nonEmpty(r) {
-    if (!r.rows.length) throw new Error('Aucune recharge trouvée dans ce document.');
-    return r;
   }
 
   /* ---------- CSV générique ---------- */
@@ -312,6 +244,6 @@
     return res;
   }
 
-  return { redact: redact, aiRows: aiRows, hasNumber: hasNumber, hasDate: hasDate, itemsToLines: itemsToLines, parseDocument: parseDocument, parseCsv: parseCsv, canGroup: canGroup,
+  return { redact: redact, aiRows: aiRows, hasNumber: hasNumber, hasDate: hasDate, itemsToLines: itemsToLines, parseCsv: parseCsv, canGroup: canGroup,
            groupByDay: groupByDay, toNum: toNum, fmtDur: fmtDur };
 });

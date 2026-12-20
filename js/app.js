@@ -665,7 +665,7 @@
       '<div class="btns"><button class="btn alt sm" data-act="resetSettings">Revenir aux valeurs du classeur</button></div></section>' +
 
       '<section class="card"><h2>Lecture de documents par IA</h2>' +
-      '<p class="muted small" style="margin-top:0">Pour les PDF dont le format n’est pas connu : l’IA Gemini de Google lit le texte, l’app vérifie chaque valeur dans le document avant de te la montrer. Les formats connus (Ze-Watt, Wallbox, Electroverse) restent lus sur l’iPhone sans rien envoyer.</p>' +
+      '<p class="muted small" style="margin-top:0">Tous les PDF (factures, reçus, relevés, quel que soit l’opérateur) sont lus par l’IA Gemini de Google. L’app extrait le texte sur l’iPhone, masque tes informations personnelles, te montre ce qui sera envoyé, puis vérifie chaque valeur renvoyée dans le document avant de te la montrer.</p>' +
       '<label class="field"><span class="lab"><span>Clé API Gemini</span></span><span class="inp"><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-ai="key" value="' + esc(aiCfg.key) + '" placeholder="Colle ta clé ici"></span><span class="hint">Créée dans Google AI Studio. Gardée uniquement sur cet iPhone, jamais incluse dans la sauvegarde.</span></label>' +
       '<label class="field"><span class="lab"><span>Modèle</span><em>avancé</em></span><span class="inp"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-ai="model" value="' + esc(aiCfg.model) + '"></span></label>' +
       '<label class="field"><span class="lab"><span>Mots à masquer avant envoi</span><em>un par ligne</em></span><textarea class="ta" rows="4" data-ai="mask" placeholder="Ton nom&#10;Ta rue&#10;Ton code postal&#10;Ton n° de badge">' + esc(aiCfg.mask.join('\n')) + '</textarea><span class="hint">Ces mots sont remplacés par [masqué] sur l’iPhone, avant tout envoi. E-mails, téléphones, IBAN et numéros de carte sont masqués automatiquement.</span></label>' +
@@ -805,7 +805,7 @@
   /* ---------- Import de relevés (PDF / CSV) : lecture 100 % locale ---------- */
   function importCard() {
     return '<section class="card"><h2>Importer un relevé</h2>' +
-      '<p class="muted small" style="margin-top:0">Ajoute d’un coup les recharges d’un PDF (facture Ze-Watt, rapport Wallbox, reçu Electroverse) ou d’un CSV. Le fichier est lu sur ton iPhone, rien n’est envoyé.</p>' +
+      '<p class="muted small" style="margin-top:0">Ajoute d’un coup les recharges d’un PDF (facture, reçu ou relevé de n’importe quel opérateur) ou d’un CSV. Un PDF est lu par l’IA Gemini après ton accord : seul son texte, informations personnelles masquées, est envoyé. Un CSV est lu sur ton iPhone, rien n’est envoyé.</p>' +
       '<div class="btns"><button class="btn alt" data-act="importDocs">Choisir un PDF ou un CSV…</button>' +
       '<button class="btn alt sm" data-act="csvModel">Télécharger un modèle CSV</button></div></section>';
   }
@@ -842,9 +842,10 @@
   async function readDoc(file) {
     var buf = await readBuf(file);
     if (String.fromCharCode.apply(null, new Uint8Array(buf.slice(0, 5))) === '%PDF-') {
+      // Les PDF sont lus par l'IA uniquement : ici on extrait seulement le texte, sur l'iPhone.
       var ptxt = await pdfToText(buf);
-      try { return Importer.parseDocument(ptxt); }
-      catch (pe) { if (pe && pe.unknown) pe.aiText = ptxt; throw pe; }
+      if (ptxt.replace(/\s/g, '').length < 40) throw new Error('Ce PDF ne contient pas de texte lisible (scan ou image). Impossible de le lire sans l’envoyer en image, ce que l’app ne fait pas.');
+      return { pdf: true, text: ptxt };
     }
     var text = new TextDecoder('utf-8').decode(buf);
     if (text.indexOf('�') > -1) { try { text = new TextDecoder('windows-1252').decode(buf); } catch (e) {} }
@@ -891,7 +892,7 @@
     toast('Lecture du document…');
     var groups = [];
     for (var i = 0; i < files.length; i++) {
-      try { groups.push(makeGroup(files[i].name, await readDoc(files[i]))); }
+      try { var dr = await readDoc(files[i]); groups.push(dr && dr.pdf ? { name: files[i].name, aiText: dr.text } : makeGroup(files[i].name, dr)); }
       catch (e) { groups.push({ name: files[i].name, error: (e && e.message) || 'Lecture impossible.', aiText: e && e.aiText || null }); }
     }
     $('#toast').hidden = true;
@@ -981,8 +982,9 @@
     if (!state.imp) return '<div class="card muted">Rien à importer.</div>';
     var out = '<div id="impSum">' + impSummary() + '</div>';
     state.imp.groups.forEach(function (g, gi) {
-      if (g.error) {
-        out += '<section class="card"><h2>' + esc(g.name) + '</h2><p class="err" style="margin:0 0 10px">' + esc(g.error) + '</p>' +
+      if (g.error || g.aiText) {
+        out += '<section class="card"><h2>' + esc(g.name) + '</h2>' +
+          (g.error ? '<p class="err" style="margin:0 0 10px">' + esc(g.error) + '</p>' : '<p style="margin:0 0 10px">PDF ouvert sur ton iPhone. Il reste à le faire lire par l’IA.</p>') +
           (g.aiText ? (aiCfg.key
             ? '<button class="btn" data-act="aiRead" data-g="' + gi + '">Lire avec l’IA (Gemini)</button><p class="hint" style="margin:8px 0 0">Tu verras exactement le texte envoyé, informations personnelles masquées, avant de confirmer.</p>'
             : '<p class="hint" style="margin:0">Pour lire ce document avec l’IA, ajoute une clé Gemini dans <button class="lnk" data-act="tab" data-tab="settings">Réglages</button>.</p>') : '') +
