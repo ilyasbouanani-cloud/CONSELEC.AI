@@ -301,3 +301,5 @@ li:last-child.irli{border-bottom:0}
 .ta:focus{outline:0;border-color:var(--primary)}
 
 .dbg{margin:6px 0 10px;font-size:13px}.dbg summary{cursor:pointer;color:var(--primary);font-weight:600}
+
+.sel{width:100%;min-height:50px;background:transparent;border:0;font:inherit;color:inherit;outline:0}

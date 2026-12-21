@@ -640,6 +640,13 @@
       '<span class="inp"><input type="text" inputmode="decimal" autocomplete="off" data-set="' + path + '" value="' + plain(val) + '"><span class="unit">' + unit + '</span></span>' +
       (hint ? '<span class="hint">' + hint + '</span>' : '') + '</label>';
   }
+  function modelField(label, key, cur, optional) {
+    var list = aiCfg.models.length ? aiCfg.models.slice() : AI_DEFAULT_MODELS.slice();
+    if (cur && list.indexOf(cur) < 0) list.unshift(cur);
+    return '<label class="field"><span class="lab"><span>' + label + '</span></span><span class="inp"><select class="sel" data-ai="' + key + '">' +
+      (optional ? '<option value=""' + (cur ? '' : ' selected') + '>Aucun</option>' : '') +
+      list.map(function (m) { return '<option value="' + esc(m) + '"' + (m === cur ? ' selected' : '') + '>' + esc(m) + '</option>'; }).join('') + '</select></span></label>';
+  }
   function viewSettings() {
     var s = S(), c = s.carburants, r = refs();
     var last = db.lastBackup ? 'Dernière sauvegarde : ' + new Date(db.lastBackup).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : 'Aucune sauvegarde effectuée pour l’instant.';
@@ -667,7 +674,9 @@
       '<section class="card"><h2>Lecture de documents par IA</h2>' +
       '<p class="muted small" style="margin-top:0">Tous les PDF (factures, reçus, relevés, quel que soit l’opérateur) sont lus par l’IA Gemini de Google. L’app extrait le texte sur l’iPhone, masque tes informations personnelles, te montre ce qui sera envoyé, puis vérifie chaque valeur renvoyée dans le document avant de te la montrer.</p>' +
       '<label class="field"><span class="lab"><span>Clé API Gemini</span></span><span class="inp"><input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" data-ai="key" value="' + esc(aiCfg.key) + '" placeholder="Colle ta clé ici"></span><span class="hint">Créée dans Google AI Studio. Gardée uniquement sur cet iPhone, jamais incluse dans la sauvegarde.</span></label>' +
-      '<label class="field"><span class="lab"><span>Modèle</span><em>avancé</em></span><span class="inp"><input type="text" autocomplete="off" autocapitalize="off" spellcheck="false" data-ai="model" value="' + esc(aiCfg.model) + '"></span></label>' +
+      modelField('Modèle principal', 'model', aiCfg.model, false) + modelField('Modèle de secours', 'model2', aiCfg.model2, true) +
+      '<div class="btns" style="margin-bottom:6px"><button class="btn alt sm" data-act="aiModels">Charger la liste des modèles de ma clé</button></div>' +
+      '<p class="hint" style="margin:0 0 12px">Les limites de l’offre gratuite (requêtes par minute et par jour) sont propres à chaque modèle : consulte-les dans Google AI Studio (page « Rate limit »). Le modèle de secours prend le relais si le principal est saturé (503) ou a atteint son quota.</p>' +
       '<label class="field"><span class="lab"><span>Mots à masquer avant envoi</span><em>un par ligne</em></span><textarea class="ta" rows="4" data-ai="mask" placeholder="Ton nom&#10;Ta rue&#10;Ton code postal&#10;Ton n° de badge">' + esc(aiCfg.mask.join('\n')) + '</textarea><span class="hint">Ces mots sont remplacés par [masqué] sur l’iPhone, avant tout envoi. E-mails, téléphones, IBAN et numéros de carte sont masqués automatiquement.</span></label>' +
       '<div class="btns" style="margin-bottom:10px"><button class="btn alt sm" data-act="aiTest">Tester la clé</button></div>' +
       '<p class="hint" style="margin:0">Confidentialité : d’après les conditions de l’API Gemini que j’ai pu consulter, l’offre gratuite permet à Google d’utiliser les contenus pour améliorer ses produits, avec relecture humaine possible ; l’offre payante non, et dans l’EEE, la Suisse et le Royaume-Uni les conditions « payantes » s’appliquent à tous les services. À vérifier sur ai.google.dev/gemini-api/terms.</p></section>' +
@@ -995,7 +1004,7 @@
         (g.canGroup ? '<label class="toggle"><input type="checkbox" data-grp="' + gi + '"' + (g.grouped ? ' checked' : '') + '><span>Regrouper les recharges d’un même jour</span></label>' : '') +
         '<div class="btns two" style="margin:8px 0 4px"><button class="btn alt sm" data-act="selAll" data-g="' + gi + '" data-v="1">Tout cocher</button>' +
         '<button class="btn alt sm" data-act="selAll" data-g="' + gi + '" data-v="0">Tout décocher</button></div>' +
-        (g.ai ? '<p class="chk warn">Document lu par l’IA.</p>' + (g.debug ? '<details class="dbg"><summary>Réponse brute de l’IA (diagnostic)</summary><p class="hint" style="margin:6px 0">Texte envoyé : ' + g.debug.chars + ' caractères' + (g.debug.noSchema ? ' · format imposé refusé par Google, réponse libre' : '') + '</p><pre class="aiprev">' + esc(g.debug.raw) + '</pre></details>' : '') : '') +
+        (g.ai ? '<p class="chk warn">Document lu par l’IA.</p>' + (g.debug ? '<details class="dbg"><summary>Réponse brute de l’IA (diagnostic)</summary><p class="hint" style="margin:6px 0">Modèle : ' + esc(g.debug.model || '?') + ' · texte envoyé : ' + g.debug.chars + ' caractères' + (g.debug.noSchema ? ' · format imposé refusé par Google, réponse libre' : '') + '</p><pre class="aiprev">' + esc(g.debug.raw) + '</pre></details>' : '') : '') +
         '<ul class="list">' + g.rows.map(function (r, ri) { return impRow(r, gi, ri); }).join('') + '</ul></section>';
     });
     return out + '<div class="btns" style="margin-top:4px"><button class="btn alt" data-act="cancelImport">Annuler</button></div>';
@@ -1037,6 +1046,7 @@
     else if (a === 'confirmImport') confirmImport();
     else if (a === 'aiRead') aiRead(+t.dataset.g);
     else if (a === 'aiTest') aiTest();
+    else if (a === 'aiModels') aiLoadModels();
     else if (a === 'editRow') { var pr = t.dataset.r.split(':'); editRow(+pr[0], +pr[1]); }
     else if (a === 'cancelImport') { state.imp = null; go('add'); }
     else if (a === 'selAll') {
@@ -1067,7 +1077,8 @@
     var t = ev.target;
     if (t.dataset && t.dataset.ai) {
       if (t.dataset.ai === 'key') aiCfg.key = t.value.trim();
-      else if (t.dataset.ai === 'model') { if (/^[\w.\-]{3,60}$/.test(t.value.trim())) aiCfg.model = t.value.trim(); }
+      else if (t.dataset.ai === 'model') { if (MODEL_RE.test(t.value.trim())) aiCfg.model = t.value.trim(); }
+      else if (t.dataset.ai === 'model2') { aiCfg.model2 = t.value === '' ? '' : (MODEL_RE.test(t.value.trim()) ? t.value.trim() : aiCfg.model2); }
       else if (t.dataset.ai === 'mask') aiCfg.mask = t.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 40);
       saveAi(); return;
     }
@@ -1094,6 +1105,7 @@
   });
   document.addEventListener('change', function (ev) {
     var t = ev.target;
+    if (t.tagName === 'SELECT' && t.dataset && t.dataset.ai) { t.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if (t.closest && t.closest('#addForm')) updatePreview();
     if (t.dataset && t.dataset.sel != null && state.imp) {
       var p = t.dataset.sel.split(':');
@@ -1117,12 +1129,16 @@
 
   /* ---------- Lecture par IA (Gemini) : clé et réglages gardés sur cet iPhone, hors sauvegarde ---------- */
   var AI_KEY = 'conso-gte:ai';
+  var AI_DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
+  var MODEL_RE = /^[\w.\-]{3,60}$/;
   var aiCfg = (function () {
-    var d = { key: '', model: 'gemini-flash-latest', mask: [] };
+    var d = { key: '', model: 'gemini-2.5-flash', model2: 'gemini-2.5-flash-lite', models: [], mask: [] };
     try {
       var x = JSON.parse(localStorage.getItem(AI_KEY) || '{}');
       if (typeof x.key === 'string') d.key = x.key.trim();
-      if (typeof x.model === 'string' && /^[\w.\-]{3,60}$/.test(x.model.trim())) d.model = x.model.trim();
+      if (typeof x.model === 'string' && MODEL_RE.test(x.model.trim()) && x.model.trim() !== 'gemini-flash-latest') d.model = x.model.trim();
+      if (typeof x.model2 === 'string') d.model2 = MODEL_RE.test(x.model2.trim()) ? x.model2.trim() : (x.model2 === '' ? '' : d.model2);
+      if (Array.isArray(x.models)) d.models = x.models.map(String).filter(function (m) { return MODEL_RE.test(m); }).slice(0, 80);
       if (Array.isArray(x.mask)) d.mask = x.mask.map(String).filter(Boolean).slice(0, 40);
     } catch (e) {}
     return d;
@@ -1144,25 +1160,59 @@
     'RÈGLES STRICTES : recopie chaque nombre exactement comme il apparaît dans le texte ; ne calcule rien, n’arrondis rien, n’estime rien. ' +
     'Si une valeur est absente ou illisible, omets le champ ; mais si elle est présente, même mal placée dans le tableau, renseigne-la. ' +
     'Le texte « [masqué] » désigne une information personnelle retirée volontairement. Si le document ne concerne ni une recharge ni un plein, renvoie {"rows":[]}.';
-  function aiError(status) {
-    if (status === 400 || status === 403) return 'Clé ou modèle refusé par Google. Vérifie la clé et le nom du modèle dans Réglages.';
-    if (status === 429) return 'Quota Google atteint pour le moment. Réessaie un peu plus tard.';
-    return 'Le service Google a répondu avec une erreur (' + status + ').';
+  function aiErr(status, model) {
+    var e = new Error(
+      status === 400 || status === 401 || status === 403 ? 'Clé refusée ou requête invalide (' + status + ') avec « ' + model + ' ». Vérifie la clé dans Réglages.' :
+      status === 404 ? 'Modèle « ' + model + ' » introuvable pour ta clé. Charge la liste des modèles dans Réglages.' :
+      status === 429 ? 'Quota atteint pour « ' + model + ' » (limite par minute ou par jour de l’offre gratuite).' :
+      status === 503 ? 'Modèle « ' + model + ' » surchargé côté Google (503).' :
+      'Erreur Google (' + status + ') avec « ' + model + ' ».');
+    e.status = status; e.model = model; return e;
   }
-  async function geminiCall(text, withSchema) {
+  function gHeaders() { return { 'content-type': 'application/json', 'x-goog-api-key': aiCfg.key }; }
+  async function geminiCall(text, withSchema, model) {
     var gen = { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 16384 };
     if (withSchema) gen.responseSchema = AI_SCHEMA;
-    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(aiCfg.model) + ':generateContent', {
-      method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': aiCfg.key },
+    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+      method: 'POST', credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', headers: gHeaders(),
       body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: AI_PROMPT + '\n<document>\n' + text + '\n</document>' }] }], generationConfig: gen })
     });
-    if (res.status === 400 && withSchema) { var again = await geminiCall(text, false); again.noSchema = true; return again; }
-    if (!res.ok) throw new Error(aiError(res.status));
+    if (res.status === 400 && withSchema) return geminiCall(text, false, model);
+    if (!res.ok) throw aiErr(res.status, model);
     var j = await res.json(), part = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts;
     var raw = part && part[0] && part[0].text; if (!raw) throw new Error('Réponse vide de l’IA (document refusé ou illisible).');
-    try { return { json: JSON.parse(raw.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '')), raw: raw, noSchema: !withSchema }; }
+    try { return { json: JSON.parse(raw.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '')), raw: raw, noSchema: !withSchema, model: model }; }
     catch (e) { throw new Error('Réponse de l’IA illisible ou coupée (document trop long ?). Réessaie.'); }
+  }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  /* Modèle choisi d'abord ; surcharge (500/502/503/504) : 2 nouveaux essais espacés ; quota ou surcharge persistante : modèle de secours. */
+  async function geminiRun(text) {
+    var models = [aiCfg.model]; if (aiCfg.model2 && aiCfg.model2 !== aiCfg.model) models.push(aiCfg.model2);
+    var last = null;
+    for (var mi = 0; mi < models.length; mi++) {
+      for (var at = 0; at < 3; at++) {
+        try { return await geminiCall(text, true, models[mi]); }
+        catch (e) {
+          last = e;
+          if (!e.status) throw e;
+          if ([500, 502, 503, 504].indexOf(e.status) > -1 && at < 2) { toast('« ' + models[mi] + ' » est occupé, nouvel essai…'); await sleep(at ? 3000 : 1500); continue; }
+          if ([400, 401, 403].indexOf(e.status) > -1) throw e;
+          break;
+        }
+      }
+      if (mi + 1 < models.length) toast('Essai avec « ' + models[mi + 1] + ' »…');
+    }
+    if (models.length > 1) last.message += ' Le modèle de secours a aussi échoué : réessaie dans quelques minutes ou change de modèle dans Réglages.';
+    throw last;
+  }
+  async function listModels() {
+    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer', headers: gHeaders() });
+    if (!res.ok) throw aiErr(res.status, 'liste des modèles');
+    var j = await res.json();
+    return (j.models || []).filter(function (m) {
+      var id = String(m.name || '').replace(/^models\//, '');
+      return /^gemini/.test(id) && (m.supportedGenerationMethods || []).indexOf('generateContent') > -1 && !/embed|tts|image|live|audio|robotics|computer|aqa|learnlm|thinking-exp/i.test(id) && MODEL_RE.test(id);
+    }).map(function (m) { return String(m.name).replace(/^models\//, ''); }).sort();
   }
   function aiRead(gi) {
     var g = state.imp && state.imp.groups[gi]; if (!g || !g.aiText) return;
@@ -1181,9 +1231,9 @@
       overlay.onclick = null; closeSheet();
       if (b.dataset.sheet !== 'ok') return;
       toast('Lecture par l’IA…');
-      geminiCall(sent, true).then(function (ans) {
+      geminiRun(sent).then(function (ans) {
         var r = Importer.aiRows(ans.json, sent), ng = makeGroup(g.name, r);
-        ng.ai = true; ng.debug = { raw: ans.raw.slice(0, 20000), noSchema: !!ans.noSchema, chars: sent.length }; ng.canGroup = false; ng.aiText = null;
+        ng.ai = true; ng.debug = { raw: ans.raw.slice(0, 20000), noSchema: !!ans.noSchema, chars: sent.length, model: ans.model }; ng.canGroup = false; ng.aiText = null;
         state.imp.groups[gi] = ng; $('#toast').hidden = true; render();
       }).catch(function (e) {
         $('#toast').hidden = true;
@@ -1194,8 +1244,16 @@
   function aiTest() {
     if (!aiCfg.key) { toast('Colle d’abord ta clé Gemini.'); return; }
     toast('Test de la clé…');
-    geminiCall('Test de connexion. Aucune donnée.', true).then(function () { toast('Clé valide ✓'); })
+    geminiCall('Test de connexion. Aucune donnée.', true, aiCfg.model).then(function () { toast('Clé et modèle « ' + aiCfg.model + ' » : OK ✓'); })
       .catch(function (e) { toast(e && e.name === 'TypeError' ? 'Pas de connexion.' : e.message); });
+  }
+  function aiLoadModels() {
+    if (!aiCfg.key) { toast('Colle d’abord ta clé Gemini.'); return; }
+    toast('Chargement des modèles…');
+    listModels().then(function (ms) {
+      if (!ms.length) { toast('Aucun modèle utilisable trouvé.'); return; }
+      aiCfg.models = ms; saveAi(); toast(ms.length + ' modèles disponibles'); if (state.tab === 'settings') render();
+    }).catch(function (e) { toast(e && e.name === 'TypeError' ? 'Pas de connexion.' : e.message); });
   }
 
   /* ---------- Prix des carburants (open data, mise à jour à l'ouverture) ---------- */

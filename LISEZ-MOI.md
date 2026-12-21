@@ -33,7 +33,7 @@ Réglages → **Exporter la sauvegarde (.json)** (enregistrer dans Fichiers). **
 Un export `.csv` est aussi disponible pour Excel. Pense à sauvegarder régulièrement : si l'app est supprimée de l'iPhone, les données le sont aussi.
 
 ## 5. Mettre à jour l'application
-Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v12` en `v13` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
+Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v13` en `v14` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
 Les données déjà saisies (anciennes recharges maison / extérieur / pleins) sont converties automatiquement au nouveau format.
 
 ## Import de relevés (PDF ou CSV)
@@ -103,3 +103,9 @@ Non repris : la cellule B6 (8,4), utilisée par aucune formule.
 - Modèle par défaut : `gemini-flash-latest` (modifiable dans Réglages).
 
 - V10.1 : consigne à l'IA renforcée (tableaux de PDF aplatis, toutes les sessions d'un relevé), lecture tolérante aux noms de champs et aux nombres écrits en texte, et panneau « Réponse brute de l'IA (diagnostic) » sous chaque document lu.
+
+## Choix du modèle Gemini (V10.2)
+- Réglages › Lecture par IA : **modèle principal** et **modèle de secours** (listes déroulantes). « Charger la liste des modèles de ma clé » interroge Google pour n'afficher que les modèles que ta clé peut utiliser.
+- Modèle saturé (erreur 503, ou 500/502/504) : 2 nouveaux essais espacés, puis bascule sur le modèle de secours. Quota atteint (429) ou modèle introuvable (404) : bascule immédiate.
+- L'ancien alias `gemini-flash-latest` (toujours le dernier modèle, souvent saturé) n'est plus utilisé par défaut. Le modèle réellement utilisé s'affiche dans le panneau de diagnostic.
+- Les limites de requêtes de l'offre gratuite sont propres à chaque modèle : voir Google AI Studio › Rate limit.
