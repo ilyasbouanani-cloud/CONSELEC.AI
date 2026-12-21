@@ -33,7 +33,7 @@ Réglages → **Exporter la sauvegarde (.json)** (enregistrer dans Fichiers). **
 Un export `.csv` est aussi disponible pour Excel. Pense à sauvegarder régulièrement : si l'app est supprimée de l'iPhone, les données le sont aussi.
 
 ## 5. Mettre à jour l'application
-Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v11` en `v12` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
+Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v12` en `v13` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
 Les données déjà saisies (anciennes recharges maison / extérieur / pleins) sont converties automatiquement au nouveau format.
 
 ## Import de relevés (PDF ou CSV)
@@ -101,3 +101,5 @@ Non repris : la cellule B6 (8,4), utilisée par aucune formule.
 - **Clé** : à créer dans Google AI Studio, collée dans Réglages. Elle reste dans le stockage local de l'iPhone (clé `conso-gte:ai`), n'est jamais exportée dans la sauvegarde. Quiconque aurait accès à ton iPhone déverrouillé et à Safari pourrait la lire : utilise une clé dédiée à cette app, que tu peux supprimer dans AI Studio.
 - **Pas d'invention** : chaque date, quantité et montant renvoyé par l'IA est recherché tel quel dans le texte envoyé ; sinon il est vidé et la ligne passe en « À compléter ». Les doublons sont détectés comme pour les autres imports.
 - Modèle par défaut : `gemini-flash-latest` (modifiable dans Réglages).
+
+- V10.1 : consigne à l'IA renforcée (tableaux de PDF aplatis, toutes les sessions d'un relevé), lecture tolérante aux noms de champs et aux nombres écrits en texte, et panneau « Réponse brute de l'IA (diagnostic) » sous chaque document lu.

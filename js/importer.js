@@ -216,10 +216,34 @@
   }
   /* Transforme la réponse de l'IA en lignes. Toute valeur qui n'apparaît pas dans le texte envoyé est
      supprimée (« à compléter ») : l'IA ne peut rien ajouter de son cru. */
+  /* La réponse peut nommer les champs un peu autrement, ou donner les nombres en texte : on normalise sans rien inventer. */
+  var AI_ALIASES = {
+    type: ['type', 'categorie'], date: ['date', 'datesession', 'jour', 'datedebut'], time: ['time', 'heure', 'heuredebut'],
+    kwh: ['kwh', 'energiekwh', 'quantitekwh', 'energie', 'quantite', 'energy', 'consommationkwh', 'unitesutilisees'],
+    litres: ['litres', 'litre', 'volume', 'quantitel'],
+    total_ttc: ['totalttc', 'montantttc', 'ttc', 'total', 'montant', 'montantapayer', 'prix', 'cout', 'amount', 'totaleur'],
+    operateur_ou_lieu: ['operateurou lieu', 'operateuroulieu', 'operateur', 'lieu', 'station', 'fournisseur'],
+    ambiguite: ['ambiguite', 'ambiguity', 'remarque']
+  };
+  function normRow(r) {
+    var flat = {};
+    Object.keys(r).forEach(function (k) { flat[k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '')] = r[k]; });
+    var out = {};
+    Object.keys(AI_ALIASES).forEach(function (k) {
+      for (var i = 0; i < AI_ALIASES[k].length; i++) {
+        var a = AI_ALIASES[k][i].replace(/[^a-z0-9]/g, '');
+        if (flat[a] != null && flat[a] !== '') { out[k] = flat[a]; break; }
+      }
+    });
+    ['kwh', 'litres', 'total_ttc'].forEach(function (k) { if (typeof out[k] === 'string') { var n = toNum(out[k]); out[k] = n == null ? null : n; } });
+    if (typeof out.type === 'string') out.type = /ess|carb|fuel|plein|diesel|gazole/i.test(out.type) ? 'essence' : 'elec';
+    return out;
+  }
   function aiRows(json, text) {
-    var raw = json && Array.isArray(json.rows) ? json.rows.slice(0, 300) : [], rows = [], drop = 0;
+    var raw = json && Array.isArray(json.rows) ? json.rows.slice(0, 300) : (Array.isArray(json) ? json.slice(0, 300) : []), rows = [], drop = 0;
     raw.forEach(function (r) {
       if (!r || typeof r !== 'object') return;
+      r = normRow(r);
       var type = r.type === 'essence' ? 'essence' : 'elec', w = [];
       var date = typeof r.date === 'string' && hasDate(text, r.date) ? r.date : null;
       if (r.date && !date) w.push('date non retrouvée dans le document');
