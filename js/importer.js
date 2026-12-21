@@ -173,15 +173,29 @@
   /* ---------- Lecture par IA : masquage des infos perso + contrôle des réponses ---------- */
   function escRe(x) { return String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
   /* Retire du texte tout ce qui est personnel AVANT envoi : mots de l'utilisateur, e-mails, téléphones, IBAN, n° de carte. */
+  var GENERIC_LOCAL = ['info', 'contact', 'noreply', 'reply', 'mail', 'admin', 'service', 'support', 'client', 'clients', 'billing', 'factures', 'facture', 'compte', 'hello', 'bonjour', 'team', 'equipe', 'accueil', 'commercial', 'gmail', 'yahoo', 'outlook', 'hotmail'];
   function redact(text, terms) {
     var n = 0, out = String(text);
     var sub = function (re, label) { out = out.replace(re, function () { n++; return label; }); };
+    // 1) e-mails, même tronqués (« nom@yah… ») ; leurs morceaux (prénom, nom) servent ensuite à masquer le reste du texte
+    var tokens = {};
+    out.replace(/([A-Z0-9._%+\-]{2,})@[A-Z0-9.\-…]+/gi, function (m, local) {
+      local.split(/[._\-+0-9]+/).forEach(function (w) {
+        if (/^[a-zà-ÿ]{3,}$/i.test(w) && GENERIC_LOCAL.indexOf(w.toLowerCase()) < 0) tokens[w.toLowerCase()] = 1;
+      });
+      return m;
+    });
+    sub(/[A-Z0-9._%+\-]+@[A-Z0-9.\-…]+/gi, '[e-mail masqué]');
+    Object.keys(tokens).forEach(function (w) {
+      out = out.replace(new RegExp('(^|[^A-Za-zÀ-ÿ])' + escRe(w) + '(?![A-Za-zÀ-ÿ])', 'gi'), function (m, pre) { n++; return pre + '[masqué]'; });
+    });
+    // 2) mots de l'utilisateur (nom, rue, code postal, badge…)
     (terms || []).forEach(function (t) {
       t = String(t).trim(); if (t.length < 2) return;
       sub(new RegExp(escRe(t).replace(/\s+/g, '\\s+'), 'gi'), '[masqué]');
     });
-    sub(/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/gi, '[e-mail masqué]');
-    sub(/(?:\+33|0033|\b0)\s?[1-9](?:[\s.\-]?\d{2}){4}\b/g, '[tél. masqué]');
+    // 3) téléphones (séparateur identique partout : une date comme « 01.11.2026 17 » n'en est pas un), IBAN, cartes
+    sub(/(?:\+33\s?|\b0033\s?|\b0)[1-9]([ .\-]?)\d{2}\1\d{2}\1\d{2}\1\d{2}\b/g, '[tél. masqué]');
     sub(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b/g, '[IBAN masqué]');
     sub(/\b(?:\d[ \-]?){13,19}\b/g, '[n° masqué]');
     return { text: out, count: n };
@@ -219,7 +233,7 @@
   /* La réponse peut nommer les champs un peu autrement, ou donner les nombres en texte : on normalise sans rien inventer. */
   var AI_ALIASES = {
     type: ['type', 'categorie'], date: ['date', 'datesession', 'jour', 'datedebut'], time: ['time', 'heure', 'heuredebut'],
-    kwh: ['kwh', 'energiekwh', 'quantitekwh', 'energie', 'quantite', 'energy', 'consommationkwh', 'unitesutilisees'],
+    kwh: ['kwh', 'energiekwh', 'totalenergy', 'energietotale', 'quantitekwh', 'energie', 'quantite', 'energy', 'consommationkwh', 'unitesutilisees'],
     litres: ['litres', 'litre', 'volume', 'quantitel'],
     total_ttc: ['totalttc', 'montantttc', 'ttc', 'total', 'montant', 'montantapayer', 'prix', 'cout', 'amount', 'totaleur'],
     operateur_ou_lieu: ['operateurou lieu', 'operateuroulieu', 'operateur', 'lieu', 'station', 'fournisseur'],
