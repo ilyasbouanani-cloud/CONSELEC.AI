@@ -33,7 +33,7 @@ Réglages → **Exporter la sauvegarde (.json)** (enregistrer dans Fichiers). **
 Un export `.csv` est aussi disponible pour Excel. Pense à sauvegarder régulièrement : si l'app est supprimée de l'iPhone, les données le sont aussi.
 
 ## 5. Mettre à jour l'application
-Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v14` en `v15` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
+Remplace les fichiers sur l'hébergeur (GitHub) et change `conso-gte-v17` en `v18` dans `sw.js` (le numéro doit changer à chaque version). À l'ouverture suivante, l'app détecte la nouvelle version, se met à jour et se recharge toute seule.
 Les données déjà saisies (anciennes recharges maison / extérieur / pleins) sont converties automatiquement au nouveau format.
 
 ## Import de relevés (PDF ou CSV)
@@ -113,3 +113,10 @@ Non repris : la cellule B6 (8,4), utilisée par aucune formule.
 ## V10.3 : kWh et masquage
 - Réponse de l'IA : toutes les clés sont désormais obligatoires (`null` si l'info est absente), avec une description par champ (l'énergie est le nombre suivi de « kWh », colonne « Total energy » d'un rapport Wallbox). Avant, un modèle léger pouvait omettre les kWh.
 - Masquage : un e-mail, même tronqué (`nom@yah...`), est masqué ; son prénom et son nom sont ensuite masqués partout dans le texte. Un numéro de téléphone n'est plus confondu avec une date + heure.
+
+## Images et bulles d'aide (V11)
+- **Images** : tu peux choisir une capture d'écran ou une photo (PNG, JPEG, HEIC, WebP) comme un PDF. Comme l'app ne peut pas repérer ton nom ou ton adresse sur une image, **tu traces toi-même des rectangles noirs** dessus (doigt) avant l'envoi. Seule l'image redimensionnée (2000 px max) et ré-encodée en JPEG, donc sans métadonnées (GPS, appareil), part vers Gemini.
+- **Contrôle** : sur une image, il n'y a pas de texte du document pour vérifier l'IA. Elle doit donc recopier la ligne lue (« preuve ») ; une valeur absente de cette preuve est supprimée. Toutes les lignes arrivent **décochées**, avec la mention « lue sur une image » : compare avec ta capture, puis coche.
+- **Bulles d'aide** : les textes explicatifs sont remplacés par un petit « i » à côté du titre ou du champ ; toucher le « i » ouvre l'explication. Les informations qui changent (prix des seuils, date de la dernière mise à jour des prix, doublons) restent affichées.
+
+- V11.1 : bouton d'import renommé « Insère ta facture » ; courbes de l'accueil lissées (interpolation sans dépassement), points plus petits au-delà de 24 recharges.

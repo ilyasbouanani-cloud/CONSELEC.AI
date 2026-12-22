@@ -237,7 +237,8 @@
     litres: ['litres', 'litre', 'volume', 'quantitel'],
     total_ttc: ['totalttc', 'montantttc', 'ttc', 'total', 'montant', 'montantapayer', 'prix', 'cout', 'amount', 'totaleur'],
     operateur_ou_lieu: ['operateurou lieu', 'operateuroulieu', 'operateur', 'lieu', 'station', 'fournisseur'],
-    ambiguite: ['ambiguite', 'ambiguity', 'remarque']
+    ambiguite: ['ambiguite', 'ambiguity', 'remarque'],
+    preuve: ['preuve', 'evidence', 'extrait']
   };
   function normRow(r) {
     var flat = {};
@@ -253,11 +254,12 @@
     if (typeof out.type === 'string') out.type = /ess|carb|fuel|plein|diesel|gazole/i.test(out.type) ? 'essence' : 'elec';
     return out;
   }
-  function aiRows(json, text) {
+  function aiRows(json, text, perRow) {      // perRow : image → chaque ligne est contrôlée contre sa propre « preuve » recopiée
     var raw = json && Array.isArray(json.rows) ? json.rows.slice(0, 300) : (Array.isArray(json) ? json.slice(0, 300) : []), rows = [], drop = 0;
     raw.forEach(function (r) {
       if (!r || typeof r !== 'object') return;
       r = normRow(r);
+      var text0 = text; if (perRow) text = typeof r.preuve === 'string' ? r.preuve : '';
       var type = r.type === 'essence' ? 'essence' : 'elec', w = [];
       var date = typeof r.date === 'string' && hasDate(text, r.date) ? r.date : null;
       if (r.date && !date) w.push('date non retrouvée dans le document');
@@ -270,6 +272,7 @@
       var op = typeof r.operateur_ou_lieu === 'string' ? r.operateur_ou_lieu.trim().slice(0, 80) : '';
       if (op && text.toLowerCase().indexOf(op.toLowerCase()) < 0) op = '';
       if (!date && q == null && cost == null) { drop++; return; }
+      if (perRow) w.push('lue sur une image : à comparer avec ta capture');
       var row = { type: type, date: date, time: time, qtyUnit: type === 'essence' ? 'l' : 'kwh', qty: q, cost: cost, minutes: null,
                   note: ('IA' + (op ? ' · ' + op : '')).slice(0, 190), aiWarn: w };
       if (date && q && cost != null) row.ik = 'ai:' + type + ':' + date + ':' + (time || '') + ':' + q + ':' + cost;
@@ -278,7 +281,7 @@
     var res = { kind: 'ia', label: 'Lecture par IA', rows: rows, check: null, warnings: [] };
     if (!rows.length) res.warnings.push('L’IA n’a trouvé aucune recharge ni aucun plein dans ce document.');
     if (drop) res.warnings.push(drop + ' ligne(s) de la réponse ignorée(s) : aucune valeur retrouvée dans le document.');
-    res.warnings.push('Lecture par IA : chaque valeur a été recherchée telle quelle dans le texte du document ; celles qui n’y figurent pas sont laissées vides. Vérifie quand même chaque ligne.');
+    if (!perRow) res.warnings.push('Lecture par IA : chaque valeur a été recherchée telle quelle dans le texte du document ; celles qui n’y figurent pas sont laissées vides. Vérifie quand même chaque ligne.');
     return res;
   }
 
